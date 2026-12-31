@@ -32,7 +32,7 @@ APP_NAME = "EasyOcrMyPdf"
 # Aufruf aus der Shell; dort heißt die Datei deshalb "easyocrmypdf".
 BINARY_NAME = "easyocrmypdf" if IS_LINUX else APP_NAME
 BUNDLE_ID = "de.easyocrmypdf.app"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 # --- Mitgelieferte Dateien ------------------------------------------------
 datas = []
@@ -102,6 +102,8 @@ excludes = [
     "PySide6.QtWebSockets", "PySide6.QtWebChannel", "PySide6.QtTest",
     "PySide6.QtDesigner", "PySide6.QtHelp", "PySide6.QtSql", "PySide6.QtOpenGL",
     "PySide6.QtPdf", "PySide6.QtPdfWidgets", "PySide6.QtNetworkAuth",
+    # Wird nirgends verwendet; bis Pillow 13.0.0 von CVE-2026-137940 betroffen.
+    "PIL.ImageMath",
 ]
 
 analysis = Analysis(  # noqa: F821

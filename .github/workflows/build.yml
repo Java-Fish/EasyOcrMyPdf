@@ -14,7 +14,10 @@ permissions:
   contents: read
 
 env:
-  PYTHON_VERSION: "3.12"
+  # Eine Reihe wählen, für die python.org noch Installationspakete baut. Danach
+  # gibt es für Windows und macOS keine Sicherheitsupdates mehr (3.12 blieb
+  # dort bei 3.12.10 stehen).
+  PYTHON_VERSION: "3.14"
   # Sprachmodelle, die zusätzlich zu Englisch eingebettet werden. Homebrew und
   # das Windows-Installationsprogramm bringen von sich aus nur Englisch mit.
   TESSDATA_URL: https://github.com/tesseract-ocr/tessdata_fast/raw/main
@@ -24,9 +27,9 @@ jobs:
     name: macOS (arm64)
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
@@ -40,6 +43,10 @@ jobs:
           python -m venv .venv
           ./packaging/build_macos.sh --vendor --dmg
 
+      # Ohne die Programme des Runners zeigt sich, ob das Paket allein läuft.
+      - name: Remove system tools
+        run: brew uninstall --force --ignore-dependencies tesseract ghostscript pngquant jbig2enc
+
       - name: Smoke test
         run: .venv/bin/python tools/smoke_test.py "dist/EasyOcrMyPdf.app/Contents/MacOS/EasyOcrMyPdf"
 
@@ -48,7 +55,7 @@ jobs:
           mkdir upload
           cp dist/EasyOcrMyPdf.dmg upload/EasyOcrMyPdf-macos-arm64.dmg
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos-arm64
           path: upload/*
@@ -58,9 +65,9 @@ jobs:
     name: Windows (x64)
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
@@ -75,6 +82,11 @@ jobs:
         shell: pwsh
         run: .\packaging\build_windows.ps1 -Vendor -Installer
 
+      # Ohne die Programme des Runners zeigt sich, ob das Paket allein läuft.
+      - name: Remove system tools
+        shell: pwsh
+        run: Remove-Item -Recurse -Force "C:\Program Files\gs", "C:\Program Files\Tesseract-OCR"
+
       - name: Smoke test
         shell: pwsh
         run: .\.venv\Scripts\python.exe tools\smoke_test.py "dist\EasyOcrMyPdf\EasyOcrMyPdf.exe"
@@ -86,7 +98,7 @@ jobs:
           Copy-Item dist\EasyOcrMyPdf-Setup.exe upload\EasyOcrMyPdf-windows-x64-Setup.exe
           Compress-Archive -Path dist\EasyOcrMyPdf -DestinationPath upload\EasyOcrMyPdf-windows-x64.zip
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-x64
           path: upload/*
@@ -104,7 +116,7 @@ jobs:
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Gebaut wird im Container auf Ubuntu 22.04, damit das Ergebnis dank der
       # älteren glibc auch auf Debian 12 und RHEL 9 läuft.
@@ -118,6 +130,8 @@ jobs:
           docker run --rm -v "$PWD:/projekt" easyocrmypdf-build bash -c '
             set -e
             ./packaging/build_linux.sh --vendor --appimage
+            # Ohne die Programme des Images zeigt sich, ob das Paket allein läuft.
+            rm -rf /usr/share/ghostscript /usr/share/tesseract-ocr /usr/bin/gs /usr/bin/tesseract
             "$VENV/bin/python" tools/smoke_test.py dist/easyocrmypdf/easyocrmypdf
           '
 
@@ -127,7 +141,7 @@ jobs:
           cp dist/EasyOcrMyPdf-linux-${{ matrix.arch }}.tar.gz upload/
           cp dist/EasyOcrMyPdf-${{ matrix.arch }}.AppImage upload/
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-${{ matrix.arch }}
           path: upload/*
@@ -141,7 +155,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: release
           merge-multiple: true
@@ -200,7 +214,8 @@ jobs:
 
       - name: Submit to winget
         if: steps.token.outputs.available == 'true'
-        uses: vedantmgoyal9/winget-releaser@v2
+        # Auf einen Commit festgelegt, weil die Action den Token erhält.
+        uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
         with:
           identifier: JavaFish.EasyOcrMyPdf
           installers-regex: 'windows-x64-Setup\.exe$'

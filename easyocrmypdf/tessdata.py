@@ -224,6 +224,9 @@ def download_language(
                     received += len(block)
                     if progress is not None:
                         progress(received, total)
+        # Bricht die Verbindung mittendrin ab, endet read() ohne Fehler.
+        if total and received != total:
+            raise DownloadError("download.error.network", f"{received}/{total} bytes")
     except DownloadError:
         temporary.unlink(missing_ok=True)
         raise

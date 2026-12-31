@@ -25,6 +25,8 @@ import sys
 from pathlib import Path
 from typing import Iterable, List, Optional, Set
 
+from vendor_ghostscript import copy_ghostscript_data
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 VENDOR = PROJECT_ROOT / "vendor" / "macos"
 
@@ -323,6 +325,12 @@ def main() -> int:
         rewrite_paths(target, library_names, is_executable=False)
     for target in copied_binaries:
         rewrite_paths(target, library_names, is_executable=True)
+
+    print("Copying Ghostscript data ...")
+    data_size = copy_ghostscript_data(
+        Path(shutil.which("gs")), VENDOR / "share" / "ghostscript"
+    )
+    print(f"  {data_size / 1024 / 1024:.0f} MB")
 
     print("Copying language data ...")
     count = copy_tessdata(VENDOR / "share" / "tessdata", wanted)
