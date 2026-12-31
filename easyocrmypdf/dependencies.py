@@ -222,6 +222,14 @@ def process_environment() -> Dict[str, str]:
     ghostscript = find_tool("ghostscript")
     if ghostscript is not None:
         env.setdefault("OCRMYPDF_GS", str(ghostscript))
+    # Das mitgelieferte Ghostscript sucht seine Startdateien sonst unter dem
+    # Pfad des Build-Rechners und bricht ab, wenn es ihn nicht gibt.
+    gs_data = vendor_root() / "share" / "ghostscript"
+    if ghostscript is not None and ghostscript.parent == vendor_bin and gs_data.is_dir():
+        env["GS_LIB"] = os.pathsep.join(
+            str(gs_data / part) for part in ("Resource/Init", "lib", "Resource/Font", "fonts")
+            if (gs_data / part).is_dir()
+        )
     tesseract = find_tool("tesseract")
     if tesseract is not None:
         env.setdefault("OCRMYPDF_TESSERACT", str(tesseract))

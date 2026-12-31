@@ -23,6 +23,13 @@ from PIL import Image, ImageDraw, ImageFont
 LINES = ("Rechnung Nummer 4711", "Sehr geehrte Damen und Herren,", "die Texterkennung funktioniert.")
 EXPECTED_WORDS = ("Rechnung", "4711", "Texterkennung")
 
+# Im Normalfall kommt OCRmyPDF ohne Ghostscript aus. Der zweite Durchlauf
+# erzwingt es, sonst bliebe ein unbrauchbares Ghostscript im Paket unbemerkt.
+RUNS = {
+    "standard": ("--output-type", "pdfa"),
+    "ghostscript": ("--output-type", "pdfa", "--force-ocr", "--rasterizer", "ghostscript"),
+}
+
 
 def make_scan(path: Path) -> None:
     """Schreibt eine Seite, die nur aus einem Bild besteht, wie nach einem Scan."""
@@ -68,13 +75,8 @@ def kill_tree(process: subprocess.Popen) -> None:
     process.wait()
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("binary", type=Path, help="das gebaute Programm")
-    parser.add_argument("--language", default="deu", help="Tesseract-Sprachcode")
-    parser.add_argument("--timeout", type=int, default=600, help="Sekunden bis zum Abbruch")
-    arguments = parser.parse_args()
-
+def run_once(arguments: argparse.Namespace, options: tuple) -> bool:
+    """Ein Durchlauf mit den angegebenen OCRmyPDF-Optionen; True bei Erfolg."""
     with tempfile.TemporaryDirectory() as folder:
         source = Path(folder) / "scan.pdf"
         target = Path(folder) / "ergebnis.pdf"
@@ -82,7 +84,7 @@ def main() -> int:
 
         command = [
             str(arguments.binary), "--ocr-worker",
-            "-l", arguments.language, "--output-type", "pdfa",
+            "-l", arguments.language, *options,
             str(source), str(target),
         ]
         print("$", " ".join(command), flush=True)
@@ -102,12 +104,26 @@ def main() -> int:
 
         if return_code != 0 or not target.is_file():
             print(f"FAILED: exit code {return_code}", file=sys.stderr)
-            return 1
+            return False
 
         text = extract_text(target)
         missing = [word for word in EXPECTED_WORDS if word not in text]
         if missing:
             print(f"FAILED: words not recognised: {missing}\n{text!r}", file=sys.stderr)
+            return False
+    return True
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("binary", type=Path, help="das gebaute Programm")
+    parser.add_argument("--language", default="deu", help="Tesseract-Sprachcode")
+    parser.add_argument("--timeout", type=int, default=600, help="Sekunden bis zum Abbruch")
+    arguments = parser.parse_args()
+
+    for name, options in RUNS.items():
+        print(f"== {name}", flush=True)
+        if not run_once(arguments, options):
             return 1
 
     print("OK: text recognised")
